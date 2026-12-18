@@ -385,7 +385,10 @@ TRYtraits <- cont_traits3 %>%
   bind_rows(d520) %>%
   bind_rows(d655) %>%
   bind_rows(d486) %>%
-  bind_rows(d468)
+  bind_rows(d468) %>% 
+  rename(Family=family) %>% 
+  mutate(DatabaseID='TRY') %>% 
+  select(-UnitName, -OriglName, -TraitID)
 
 
 # finds repeats; everything left is probably real, just measurement imprecision
@@ -406,9 +409,12 @@ library(BIEN)
 
 sp.vector <- unique(splist$species_matched)
 
-bienData <- BIEN_trait_species(species=sp.vector) %>% 
+
+bienData2 <- read.csv('C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_BIEN traits_20250701.csv')
+
+bienData <- bienData2 %>% 
   rename(species_matched=scrubbed_species_binomial) %>%  
-  right_join(nutnetSpp) %>% 
+  right_join(splist) %>% 
   # subset to data that we want
   filter(trait_name %in% c('leaf area', 'leaf area per dry mass', 'leaf dry mass', 
                            'leaf dry mass per leaf fresh mass', 'seed mass',
@@ -473,7 +479,7 @@ BIENtraits <- bienData %>%
   select(DatabaseID, DatasetID, ObservationID, Family, species_matched, genus, CleanTraitName, StdValue, Reference) %>% 
   filter(StdValue>0)
 
-# write.csv(BIENtraits, 'C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_BIEN traits_20250701.csv', row.names=F)
+# write.csv(BIENtraits, 'C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_BIEN traits_clean.csv', row.names=F)
 
 
 ##### AusTraits #####
@@ -481,7 +487,7 @@ library(austraits)
 
 austraits <- load_austraits(version = "6.0.0", path = "austraits")
 
-traits <- summarise_austraits(austraits, "trait_name")
+traits <- summarise_database(austraits, "trait_name")
 
 #doesn't have seed number, stem specific density, rooting depth
 data <- extract_trait(austraits, c('leaf_area',
@@ -495,17 +501,16 @@ data <- extract_trait(austraits, c('leaf_area',
 
 
 traitData <- data$traits %>%
-  mutate(DatabaseID='AusTraits') %>%
+  mutate(DatabaseID='AusTraits',
+         StdValue=as.numeric(value)) %>%
   rename(DatasetID=dataset_id,
          ObservationID=observation_id,
-         species_matched=taxon_name,
-         StdValue=value) %>% 
+         species_matched=taxon_name) %>% 
   mutate(StdValue=ifelse(trait_name=='leaf_mass_per_area', (1/StdValue)*1000, 
                          ifelse(trait_name=='root_specific_root_length', (StdValue*100), StdValue)),
          trait_name=ifelse(trait_name=='leaf_mass_per_area', 'specific_leaf_area', trait_name))
 
-species <- nutnetSpp %>%  #species names are standardized
-  left_join(treesp) %>% 
+species <- splist %>%  #species names are standardized
   filter(tree.non.tree != "tree") %>% #Remove trees
   separate(species_matched, into=c('genus', 'species', 'subspp'), sep=' ') %>% 
   filter(species!='sp.') %>% 
@@ -538,7 +543,7 @@ AusTraits <- AusTraits %>%
   select(DatabaseID, DatasetID, ObservationID, Family, species_matched, genus, CleanTraitName, StdValue, Reference) %>% 
   filter(StdValue>0)
 
-# write.csv(AusTraits, 'NutNet_AusTraits_20240711.csv', row.names=F)
+# write.csv(AusTraits, 'C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_AusTraits_20240711.csv', row.names=F)
 
 ##### TiP Leaf #####
 tipTraits <- read_xlsx('C:\\Users\\kjkomatsu\\Smithsonian Dropbox\\Kimberly Komatsu\\working groups\\CoRRE\\CoRRE_database\\Data\\OriginalData\\Traits\\TiP_leaf\\The TiP-Leaf dataset.xlsx', sheet='plant traits') %>% 
@@ -546,7 +551,7 @@ tipTraits <- read_xlsx('C:\\Users\\kjkomatsu\\Smithsonian Dropbox\\Kimberly Koma
   filter(species_matched!='/') %>% 
   mutate(ObservationID=row_number(.)) %>% 
   mutate(DatasetID='1', DatabaseID='TIPleaf') %>% 
-  left_join(nutnetSpp) %>% 
+  left_join(unique(speciesList)) %>% 
   filter(!is.na(Family)) %>% 
   mutate(LCC=as.numeric(ifelse(LCC=='/', NA, LCC)),
          LNC=as.numeric(ifelse(LNC=='/', NA, LNC)),
@@ -568,13 +573,13 @@ tipTraits <- tipTraits %>%
   select(DatabaseID, DatasetID, ObservationID, Family, genus, species_matched, CleanTraitName, StdValue, Reference) %>% 
   filter(StdValue>0)
 
-# write.csv(tipTraits, 'NutNet_TiP Leaf traits_20250701.csv', row.names=F)
+# write.csv(tipTraits, 'C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_TiP Leaf traits_20250701.csv', row.names=F)
 
 ##### China Plant Trait Database 2 #####
 spList <- read.csv('C:\\Users\\kjkomatsu\\Smithsonian Dropbox\\Kimberly Komatsu\\working groups\\CoRRE\\CoRRE_database\\Data\\OriginalData\\Traits\\ChinaPlant2\\Species translations.csv') %>% 
   unite(col='species_matched', ACCEPTED.GENUS:ACCEPTED.SPECIES, sep=' ') %>% 
   select(species_matched, Site.ID, SAMPLE.ID) %>% 
-  left_join(nutnetSpp)
+  left_join(unique(speciesList))
 
 chem <- read.csv("C:\\Users\\kjkomatsu\\Smithsonian Dropbox\\Kimberly Komatsu\\working groups\\CoRRE\\CoRRE_database\\Data\\OriginalData\\Traits\\ChinaPlant2\\Chemical traits.csv") %>% 
   filter(flagged=="") %>% 
@@ -609,6 +614,7 @@ CPTDtraits <- rbind(chem, photo) %>%
   select(DatabaseID, DatasetID, ObservationID, Family, genus, species_matched, CleanTraitName, StdValue, Reference) %>% 
   filter(StdValue>0)
 
+# write.csv(CPTDtraits, 'C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_CPTD.csv', row.names=F)
 
 ##### Bind all trait data #####
 allTraits <- rbind(TRYtraits, AusTraits, BIENtraits, tipTraits, CPTDtraits) %>% 
@@ -627,7 +633,7 @@ ntraits <- length(unique(allTraits$CleanTraitName))
 miss <- sum(is.na(allTraits_wide))
 total <- nrow(allTraits_wide)*ntraits
 miss/total*100
-#missing 89.05% of data
+#missing 91.33% of data
 
 spnum <- length(unique(allTraits_wide$species_matched))
 famnum <- length(unique(allTraits_wide$Family))
@@ -644,19 +650,19 @@ label <- allTraits %>%
   unique() %>%
   mutate(percent=round((length/253224)*100, 1)) %>% 
   mutate(CleanTraitName2=ifelse(CleanTraitName==3109, 'Leaf Area (leaflet, -petiole)',
-                                ifelse(CleanTraitName==3114, 'Leaf Area (undefined, undefined)',
-                                       ifelse(CleanTraitName=='leaf_area', 'Leaf Area (leaf, +petiole)',
-                                              ifelse(CleanTraitName==3115, 'Specific Leaf Area (-petiole)',
-                                                     ifelse(CleanTraitName==3117, 'Specific Leaf Area (undefined)',
-                                                            ifelse(CleanTraitName=='SLA', 'Specific Leaf Area (+petiole)', 
-                                                                   ifelse(CleanTraitName=='SRL', 'Specific Root Length (all root)',
-                                                                          ifelse(CleanTraitName==614, 'Specific Root Length (fine root)', 
-                                                                                 ifelse(CleanTraitName=='leaf_N', 'Leaf N Content',
-                                                                                        ifelse(CleanTraitName=='plant_height_vegetative', 'Plant Vegetative Height',
-                                                                                               ifelse(CleanTraitName=='seed_dry_mass', 'Seed Dry Mass',
-                                                                                                      ifelse(CleanTraitName=='leaf_dry_mass', 'Leaf Dry Mass',
-                                                                                                             ifelse(CleanTraitName=='LDMC', 'Leaf Dry Matter Content',
-                                                                                                                    CleanTraitName))))))))))))))
+                         ifelse(CleanTraitName==3114, 'Leaf Area (undefined, undefined)',
+                         ifelse(CleanTraitName=='leaf_area', 'Leaf Area (leaf, +petiole)',
+                         ifelse(CleanTraitName==3115, 'Specific Leaf Area (-petiole)',
+                         ifelse(CleanTraitName==3117, 'Specific Leaf Area (undefined)',
+                         ifelse(CleanTraitName=='SLA', 'Specific Leaf Area (+petiole)', 
+                         ifelse(CleanTraitName=='SRL', 'Specific Root Length (all root)',
+                         ifelse(CleanTraitName==614, 'Specific Root Length (fine root)', 
+                         ifelse(CleanTraitName=='leaf_N', 'Leaf N Content',
+                         ifelse(CleanTraitName=='plant_height_vegetative', 'Plant Vegetative Height',
+                         ifelse(CleanTraitName=='seed_dry_mass', 'Seed Dry Mass',
+                         ifelse(CleanTraitName=='leaf_dry_mass', 'Leaf Dry Mass',
+                         ifelse(CleanTraitName=='LDMC', 'Leaf Dry Matter Content',
+                         CleanTraitName))))))))))))))
 
 label$CleanTraitName2 = factor(label$CleanTraitName2, levels=c('Leaf Area (leaf, +petiole)', 'Leaf Area (leaflet, -petiole)', 'Leaf Area (undefined, undefined)', 'Leaf Dry Mass', 'Leaf Dry Matter Content', 'Specific Leaf Area (+petiole)', 'Specific Leaf Area (-petiole)', 'Specific Leaf Area (undefined)', 'Leaf N Content', 'Plant Vegetative Height', 'Specific Root Length (all root)', 'Specific Root Length (fine root)', 'Seed Dry Mass'))
 
@@ -701,21 +707,22 @@ talltraits <- allTraits %>%
   pivot_wider(names_from=CleanTraitName, values_from=StdValue, values_fill=NA) %>% 
   ungroup()
 
-# write.csv(allTraits, 'nutnet_trait database_combo_continuous_20250701_long.csv', row.names = F)
+# write.csv(allTraits, 'C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_trait database_combo_continuous_20250701_long.csv', row.names = F)
 
-# write.csv(talltraits, 'nutnet_trait database_combo_continuous_20250701.csv', row.names = F)
+# write.csv(talltraits, 'C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_trait database_combo_continuous_20250701.csv', row.names = F)
 
 
 ##### Impute Traits #####
 
 library(devtools)
+library(remotes)
 # install_github("fisw10/BHPMF")
 library(BHPMF)
 library(plyr)
 library(abind)
 library(mice)
 
-traits <- read.table('nutnet_trait database_combo_continuous_20240710.csv', row.names=NULL, sep=",", header=T) %>% 
+traits <- read.table('C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_trait database_combo_continuous_20240710.csv', row.names=NULL, sep=",", header=T) %>% 
   mutate(family=Family) %>% 
   select(-Family)
 
