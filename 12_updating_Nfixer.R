@@ -100,6 +100,7 @@ correFixers <- correTraitsCategorical %>%
 revisedCorreTraitsCategorical <- correTraitsCategorical %>% 
   filter(trait!='n_fixation_type') %>% 
   rbind(correFixers) %>% 
-  arrange(family, species, trait)
+  arrange(family, species, trait) %>% 
+  unique()
 
 # write.csv(revisedCorreTraitsCategorical, 'CoRRE_categoricalTraitData_Dec2026.csv', row.names=F)
