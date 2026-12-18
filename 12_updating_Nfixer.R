@@ -102,4 +102,4 @@ revisedCorreTraitsCategorical <- correTraitsCategorical %>%
   rbind(correFixers) %>% 
   arrange(family, species, trait)
 
-# write.csv(revisedCorreTraitsCategorical, 'CoRRE_categoricalTraitData_Dec2026.csv')
+# write.csv(revisedCorreTraitsCategorical, 'CoRRE_categoricalTraitData_Dec2026.csv', row.names=F)
