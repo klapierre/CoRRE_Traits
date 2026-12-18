@@ -407,7 +407,7 @@ repeats <- TRYtraits %>%
 
 library(BIEN)
 
-sp.vector <- unique(splist$species_matched)
+sp.vector <- unique(speciesList$species_matched)
 
 
 bienData2 <- read.csv('C:\\Users\\kjkomatsu\\OneDrive - UNCG\\manuscripts\\1_first author\\codominance\\data\\allTraits\\all_BIEN traits_20250701.csv')
